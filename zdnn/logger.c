@@ -136,20 +136,27 @@ void log_message(log_levels lvl, const char *func_name, const char *file_name,
     // truncated.
     if (header_len < 0) {
       header_len = 0;
+      msg_buf[0] = '\0';
     } else if (header_len >= LOG_BUFFER_LEN) {
       header_len = LOG_BUFFER_LEN - 1;
     }
 
     size_t remaining = LOG_BUFFER_LEN - (size_t)header_len;
+    int body_len;
 
     if (arg) {
-      (void)vsnprintf(msg_buf + header_len, remaining, format, arg);
+      body_len = vsnprintf(msg_buf + header_len, remaining, format, arg);
     } else {
       // Nothing to format, copy it as-is but ensure NUL termination.
-      (void)snprintf(msg_buf + header_len, remaining, "%s", format);
+      body_len =
+          snprintf(msg_buf + header_len, remaining, "%s", format ? format : "");
     }
 
-    // Defensively ensure termination even if remaining == 0.
+    if (body_len < 0) {
+      msg_buf[header_len] = '\0';
+    }
+
+    // Defensively ensure NUL termination even on formatting error.
     msg_buf[LOG_BUFFER_LEN - 1] = '\0';
 
     if (lvl_real == LOGLEVEL_ERROR || lvl_real == LOGLEVEL_FATAL) {
@@ -159,7 +166,8 @@ void log_message(log_levels lvl, const char *func_name, const char *file_name,
     }
 
     // auto '\n` the string
-    if (msg_buf[strlen(msg_buf) - 1] == '\n') {
+    size_t msg_len = strlen(msg_buf);
+    if (msg_len > 0 && msg_buf[msg_len - 1] == '\n') {
       fprintf(stream, "%s", msg_buf);
     } else {
       fprintf(stream, "%s\n", msg_buf);

@@ -1418,6 +1418,9 @@ void stderr_to_pipe() {
 int restore_stdout(char *buf, int buf_size) {
   fflush(stdout);
   dup2(saved_stdout, STDOUT_FILENO);
+  if (saved_stdout >= 0 && saved_stdout != STDOUT_FILENO) {
+    close(saved_stdout);
+  }
 
   if (!buf || buf_size <= 0) {
     close(stdout_pipe[0]);
@@ -1440,6 +1443,9 @@ int restore_stderr(char *buf, int buf_size) {
 
   // Restore stderr first so the pipe's write end is closed before reading.
   dup2(saved_stderr, STDERR_FILENO);
+  if (saved_stderr >= 0 && saved_stderr != STDERR_FILENO) {
+    close(saved_stderr);
+  }
 
   if (!buf || buf_size <= 0) {
     close(stderr_pipe[0]);
