@@ -1427,7 +1427,7 @@ int restore_stdout(char *buf, int buf_size) {
     return 0;
   }
 
-  ssize_t bytes_read = read(stdout_pipe[0], buf, buf_size - 1);
+  int bytes_read = (int)read(stdout_pipe[0], buf, (size_t)(buf_size - 1));
   close(stdout_pipe[0]);
 
   if (bytes_read < 0) {
@@ -1435,7 +1435,7 @@ int restore_stdout(char *buf, int buf_size) {
   }
 
   buf[bytes_read] = '\0';
-  return (int)bytes_read;
+  return bytes_read;
 }
 
 int restore_stderr(char *buf, int buf_size) {
@@ -1452,7 +1452,7 @@ int restore_stderr(char *buf, int buf_size) {
     return 0;
   }
 
-  ssize_t bytes_read = read(stderr_pipe[0], buf, buf_size - 1);
+  int bytes_read = (int)read(stderr_pipe[0], buf, (size_t)(buf_size - 1));
   close(stderr_pipe[0]);
 
   if (bytes_read < 0) {
@@ -1460,7 +1460,7 @@ int restore_stderr(char *buf, int buf_size) {
   }
 
   buf[bytes_read] = '\0';
-  return (int)bytes_read;
+  return bytes_read;
 }
 
 /**********************************************************
