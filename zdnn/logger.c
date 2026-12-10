@@ -1,7 +1,7 @@
 
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Copyright IBM Corp. 2021
+ * Copyright IBM Corp. 2021, 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -130,12 +130,34 @@ void log_message(log_levels lvl, const char *func_name, const char *file_name,
         snprintf(msg_buf, LOG_BUFFER_LEN, LOG_HEADER, log_levels_str[lvl_real],
                  func_name, file_name, line_no);
 
-    if (arg) {
-      vsnprintf(msg_buf + header_len, LOG_BUFFER_LEN - header_len, format, arg);
-    } else {
-      // nothing to format, copy it as-is
-      strncpy(msg_buf + header_len, format, LOG_BUFFER_LEN - header_len);
+    // snprintf/vsnprintf return the number of chars that *would* have been
+    // written (excluding the terminator). Clamp to keep all following pointer
+    // arithmetic and length calculations in-bounds even when the header is
+    // truncated.
+    if (header_len < 0) {
+      header_len = 0;
+      msg_buf[0] = '\0';
+    } else if (header_len >= LOG_BUFFER_LEN) {
+      header_len = LOG_BUFFER_LEN - 1;
     }
+
+    size_t remaining = LOG_BUFFER_LEN - (size_t)header_len;
+    int body_len;
+
+    if (arg) {
+      body_len = vsnprintf(msg_buf + header_len, remaining, format, arg);
+    } else {
+      // Nothing to format, copy it as-is but ensure NUL termination.
+      body_len =
+          snprintf(msg_buf + header_len, remaining, "%s", format ? format : "");
+    }
+
+    if (body_len < 0) {
+      msg_buf[header_len] = '\0';
+    }
+
+    // Defensively ensure NUL termination even on formatting error.
+    msg_buf[LOG_BUFFER_LEN - 1] = '\0';
 
     if (lvl_real == LOGLEVEL_ERROR || lvl_real == LOGLEVEL_FATAL) {
       stream = stderr;
@@ -144,7 +166,8 @@ void log_message(log_levels lvl, const char *func_name, const char *file_name,
     }
 
     // auto '\n` the string
-    if (msg_buf[strlen(msg_buf) - 1] == '\n') {
+    size_t msg_len = strlen(msg_buf);
+    if (msg_len > 0 && msg_buf[msg_len - 1] == '\n') {
       fprintf(stream, "%s", msg_buf);
     } else {
       fprintf(stream, "%s\n", msg_buf);
