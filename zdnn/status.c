@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Copyright IBM Corp. 2021, 2024
+ * Copyright IBM Corp. 2021, 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -273,8 +273,17 @@ static const char *get_status_str(zdnn_status status) {
 #undef CASE_RTN_STR
 }
 
-// maximum size for the format string, including the prepended STATUS_STR_XXX
+// maximum size for the formatted status message, including STATUS_STR_XXX
 #define MAX_STATUS_FMTSTR_SIZE 1024
+
+static void log_formatted_status(log_levels lvl, const char *func_name,
+                                 const char *file_name, int line_no,
+                                 const char *fmt, ...) {
+  va_list args;
+  va_start(args, fmt);
+  log_message(lvl, func_name, file_name, line_no, fmt, args);
+  va_end(args);
+}
 
 zdnn_status set_zdnn_status(zdnn_status status, const char *func_name,
                             const char *file_name, int line_no,
@@ -298,15 +307,28 @@ zdnn_status set_zdnn_status(zdnn_status status, const char *func_name,
     va_list argptr;
     va_start(argptr, format);
 
-    // prepend status string "ZDNN_XXX: " to the incoming "format" string
-    char full_fmtstr[MAX_STATUS_FMTSTR_SIZE];
-    snprintf(full_fmtstr, MAX_STATUS_FMTSTR_SIZE,
-             "%s: ", get_status_str(status));
-    strncat(full_fmtstr, format, MAX_STATUS_FMTSTR_SIZE - 1);
+    // Format "ZDNN_XXX: <formatted message>" into a bounded buffer so long
+    // format strings cannot overflow or get truncated mid-specifier before
+    // reaching log_message().
+    char full_msg[MAX_STATUS_FMTSTR_SIZE];
+    int prefix_len =
+        snprintf(full_msg, sizeof(full_msg), "%s: ", get_status_str(status));
+    if (prefix_len < 0) {
+      prefix_len = 0;
+      full_msg[0] = '\0';
+    } else if ((size_t)prefix_len >= sizeof(full_msg)) {
+      prefix_len = (int)(sizeof(full_msg) - 1);
+    }
 
-    // "full_fmtstr" is now concatenated
-    log_message(lvl_to_use, func_name, file_name, line_no, full_fmtstr, argptr);
+    size_t remaining = sizeof(full_msg) - (size_t)prefix_len;
+    if (vsnprintf(full_msg + prefix_len, remaining, format, argptr) < 0) {
+      full_msg[prefix_len] = '\0';
+    }
+    full_msg[sizeof(full_msg) - 1] = '\0';
     va_end(argptr);
+
+    log_formatted_status(lvl_to_use, func_name, file_name, line_no, "%s",
+                         full_msg);
   } else {
     // use the default status string if caller doesn't give us one
     log_message(lvl_to_use, func_name, file_name, line_no,
