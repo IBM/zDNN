@@ -20,7 +20,7 @@
 #include <stdbool.h>
 
 /// Repeated calls to zdnn_is_nnpa_installed() must be stable.
-void stfle_alignment_repeatable() {
+void stfle_repeatable() {
   bool first = zdnn_is_nnpa_installed();
   for (int i = 0; i < 100; i++) {
     TEST_ASSERT_EQUAL_MESSAGE(first, zdnn_is_nnpa_installed(),
@@ -30,6 +30,6 @@ void stfle_alignment_repeatable() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(stfle_alignment_repeatable);
+  RUN_TEST(stfle_repeatable);
   return UNITY_END();
 }
