@@ -605,6 +605,103 @@ operation that returned the status for the specific meaning.
 - `ZDNN_ENABLE_PRECHECK`: true/false
   - If set to `true`, tensor integrity prechecks are run before issuing NNPA
     operations.
+
+#### Status Category Masking <a id="status-category-masking"></a>
+
+**Important:** Status categories overlap in their bit patterns. To correctly identify a status category, you **must** use the `ZDNN_STATUS_CATEGORY_BITMASK` to mask the status value before comparing it to a category constant.
+
+The status category constants are defined as:
+
+```C
+#define ZDNN_WARNING 0x00020000
+#define ZDNN_PARAMETER_ERROR 0x00040000
+#define ZDNN_DATA_ERROR 0x00100000
+#define ZDNN_HW_ERROR 0x000c0000
+#define ZDNN_STATUS_CATEGORY_BITMASK 0xFFFF0000
+```
+
+##### Correct Usage Pattern: Mask Then Compare
+
+To check if a status belongs to a specific category, always use this pattern:
+
+```C
+zdnn_status status = some_zdnn_function(...);
+
+// Correct: Mask the status, then compare to the category
+if ((status & ZDNN_STATUS_CATEGORY_BITMASK) == ZDNN_WARNING) {
+    // Handle warning
+}
+
+// Correct: Check if status is an error (not OK and not a warning)
+if (status != ZDNN_OK && 
+    (status & ZDNN_STATUS_CATEGORY_BITMASK) != ZDNN_WARNING) {
+    // Handle error
+}
+```
+
+##### Incorrect Usage: Direct Comparison
+
+**Do not** compare status values directly to category constants without masking:
+
+```C
+// WRONG: This will not work correctly!
+if (status == ZDNN_WARNING) {
+    // This condition will never be true for actual warning statuses
+}
+
+// WRONG: Direct comparison fails because lower bits differ
+if (status == ZDNN_PARAMETER_ERROR) {
+    // This will not match ZDNN_INVALID_SHAPE or other parameter errors
+}
+```
+
+##### Why Masking Is Required
+
+Each status value consists of:
+- **Upper 16 bits (0xFFFF0000)**: Category identifier
+- **Lower 16 bits (0x0000FFFF)**: Specific error code within that category
+
+For example:
+- `ZDNN_ELEMENT_RANGE_VIOLATION = 0x00020001` (category: `0x00020000`, code: `0x0001`)
+- `ZDNN_INVALID_SHAPE = 0x00040001` (category: `0x00040000`, code: `0x0001`)
+- `ZDNN_ALLOCATION_FAILURE = 0x00100001` (category: `0x00100000`, code: `0x0001`)
+
+Without masking, comparing `ZDNN_ELEMENT_RANGE_VIOLATION` directly to `ZDNN_WARNING` would fail because `0x00020001 != 0x00020000`.
+
+##### Complete Example
+
+```C
+#include <zdnn.h>
+
+void handle_status(zdnn_status status) {
+    if (status == ZDNN_OK) {
+        printf("Operation succeeded\n");
+        return;
+    }
+    
+    // Extract the category by masking
+    uint32_t category = status & ZDNN_STATUS_CATEGORY_BITMASK;
+    
+    // Check category and handle accordingly
+    if (category == ZDNN_WARNING) {
+        printf("Warning: %s\n", zdnn_get_status_message(status));
+        // Warnings may be acceptable, continue processing
+    } else if (category == ZDNN_PARAMETER_ERROR) {
+        printf("Parameter error: %s\n", zdnn_get_status_message(status));
+        // Invalid parameters, fix input and retry
+    } else if (category == ZDNN_DATA_ERROR) {
+        printf("Data error: %s\n", zdnn_get_status_message(status));
+        // Data-related issue, check data validity
+    } else if (category == ZDNN_HW_ERROR) {
+        printf("Hardware error: %s\n", zdnn_get_status_message(status));
+        // Hardware limitation or configuration issue
+    } else {
+        printf("Unknown error: 0x%08X\n", status);
+    }
+}
+```
+
+
   - Enabling precheck may impact performance.
   - Enable to debug issues which cause hardware exceptions that otherwise would
     result in abnormal program termination.
