@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Copyright IBM Corp. 2021, 2024
+ * Copyright IBM Corp. 2021, 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -118,19 +118,13 @@ void zdnn_init() {
 #ifndef __MVS__
 #define STFLE_LENGTH 32
 
-static int invoke_stfle(unsigned char *facility_list) {
+static int invoke_stfle(uint64_t *facility_list) {
   register uint64_t r0 __asm__("%r0") = STFLE_LENGTH / 8 - 1;
   int cc;
   struct facility_list_type {
     // cppcheck-suppress unusedStructMember
-    unsigned char flist[STFLE_LENGTH];
+    uint64_t flist[STFLE_LENGTH / 8];
   };
-
-  if (precheck_enabled) {
-    // ensure facility_list is on a doubleword boundary.
-    if ((uintptr_t)facility_list & 7)
-      return ZDNN_STATUS_NO_MSG(ZDNN_MISALIGNED_PARMBLOCK);
-  }
 
   // clang-format off
   __asm__ __volatile__("stfle   %[flist]"                 "\n\t"
@@ -163,7 +157,7 @@ static inline int check_bitfield(const uint8_t *bitfield, int bitno) {
 bool zdnn_is_nnpa_installed() {
 #ifndef __MVS__
   int nnpa_supported;
-  unsigned char facilities[STFLE_LENGTH] = {0};
+  uint64_t facilities[STFLE_LENGTH / 8] = {0};
   int cc;
   cc = invoke_stfle(facilities);
 
@@ -172,7 +166,7 @@ bool zdnn_is_nnpa_installed() {
     return false;
   }
 
-  nnpa_supported = check_bitfield(facilities, STFLE_NNPA);
+  nnpa_supported = check_bitfield((const uint8_t *)facilities, STFLE_NNPA);
 
   LOG_INFO("Hardware NNPA support available - %s",
            nnpa_supported ? "TRUE" : "FALSE");
