@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Copyright IBM Corp. 2024
+ * Copyright IBM Corp. 2024, 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -172,7 +172,9 @@ void test_nnpa_reduce() {
 }
 
 void test_nnpa_conv2d() {
-  bool expected_status = !isTelumI();
+  bool expected_status =
+      zdnn_is_nnpa_function_installed(1, NNPA_CONVOLUTION) &&
+      zdnn_is_nnpa_parmblk_fmt_installed(1, NNPA_PARMBLKFORMAT_0);
   bool status = is_operation_available(ZDNN_CONV2D);
   TEST_ASSERT_MESSAGE_FORMATTED(
       status == expected_status,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 /*
- * Copyright IBM Corp. 2021, 2024
+ * Copyright IBM Corp. 2021, 2026
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -404,6 +404,10 @@ bool query_nnpa_op(zdnn_operation_apis api) {
     function_code = NNPA_MAXPOOL2D;
     parmblock_format = NNPA_PARMBLKFORMAT_0;
     break;
+  case ZDNN_CONV2D:
+    function_code = NNPA_CONVOLUTION;
+    parmblock_format = NNPA_PARMBLKFORMAT_0;
+    break;
 
   // set 2
   // NNPA_PARMBLKFORMAT_1 and invoke nnpa function
@@ -429,10 +433,6 @@ bool query_nnpa_op(zdnn_operation_apis api) {
     break;
   case ZDNN_REDUCE:
     function_code = NNPA_REDUCE;
-    parmblock_format = NNPA_PARMBLKFORMAT_1;
-    break;
-  case ZDNN_CONV2D:
-    function_code = NNPA_CONVOLUTION;
     parmblock_format = NNPA_PARMBLKFORMAT_1;
     break;
   case ZDNN_GELU:
